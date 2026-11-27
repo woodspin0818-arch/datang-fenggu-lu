@@ -123,6 +123,54 @@ img {
   padding-top: var(--host-top-inset, 16px);
 }
 
+.has-host-capsule .topbar {
+  padding-top: var(--host-top-inset, 10px);
+  padding-right: var(--host-capsule-right, 98px);
+  padding-left: 12px;
+}
+
+.has-host-capsule .brand-seal {
+  width: 26px;
+  height: 26px;
+  margin-right: 7px;
+}
+
+.has-host-capsule .brand-icon-svg {
+  width: 17px;
+  height: 17px;
+}
+
+.has-host-capsule .brand-name {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.has-host-capsule .brand-sub {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 126px;
+}
+
+.has-host-capsule .audio-toggle-btn {
+  width: 26px;
+  height: 26px;
+  margin-right: 5px;
+}
+
+.has-host-capsule .codex-trigger {
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.has-host-capsule .codex-dot {
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+}
+
 .result-topbar {
   padding-bottom: 10px;
 }
@@ -421,7 +469,7 @@ img {
 /* 右上悬浮半透浑天五维晷 */
 .sundial-dock {
   position: absolute;
-  top: 48px;
+  top: var(--sundial-top, 48px);
   right: 14px;
   width: 102px;
   height: 102px;

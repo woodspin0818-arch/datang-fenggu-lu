@@ -85,42 +85,114 @@
     }
   }
 
+  function isValidRect(rect) {
+    return !!(
+      rect &&
+      typeof rect.width === 'number' &&
+      typeof rect.height === 'number' &&
+      rect.width > 0 &&
+      rect.height > 0
+    );
+  }
+
+  function applyWindowInfoSnapshot(info) {
+    if (!info) return false;
+    var docEl = document.documentElement;
+    var safeTop = 0;
+    if (info.safeArea && typeof info.safeArea.top === 'number') {
+      safeTop = Math.max(0, info.safeArea.top);
+    }
+    var menuButtons = info.menuButtons || {};
+    var cap = isValidRect(menuButtons.capsule)
+      ? menuButtons.capsule
+      : isValidRect(info.capsule)
+        ? info.capsule
+        : isValidRect(info.menuButtonBoundingClientRect)
+          ? info.menuButtonBoundingClientRect
+          : isValidRect(info.topButtonRect)
+            ? info.topButtonRect
+            : null;
+
+    var appliedButtons = false;
+    if (cap) {
+      var winW = info.windowWidth || global.innerWidth || 375;
+      var capLeft = typeof cap.left === 'number' ? cap.left : winW - cap.width - 12;
+      var capRightClearance = Math.max(92, Math.ceil(winW - capLeft + 8));
+      var alignedTop = Math.max(safeTop, Math.round(cap.top + Math.max(0, (cap.height - 30) / 2)));
+      var capBottom = typeof cap.bottom === 'number' ? cap.bottom : cap.top + cap.height;
+      docEl.style.setProperty('--host-top-inset', alignedTop + 'px');
+      docEl.style.setProperty('--host-capsule-right', capRightClearance + 'px');
+      docEl.style.setProperty('--sundial-top', Math.max(52, Math.round(capBottom + 10)) + 'px');
+      docEl.classList.add('has-host-inset');
+      docEl.classList.add('has-host-capsule');
+      appliedButtons = true;
+    } else {
+      var legacyRects = [menuButtons.back, menuButtons.me, menuButtons.share].filter(isValidRect);
+      if (legacyRects.length > 0) {
+        var contentTop = legacyRects.reduce(function (acc, r) {
+          var bottom = typeof r.bottom === 'number' ? r.bottom : r.top + r.height;
+          return Math.max(acc, bottom);
+        }, safeTop);
+        docEl.style.setProperty('--host-top-inset', Math.round(contentTop + 6) + 'px');
+        docEl.style.setProperty('--host-capsule-right', '16px');
+        docEl.classList.add('has-host-inset');
+        docEl.classList.remove('has-host-capsule');
+        appliedButtons = true;
+      } else if (safeTop > 0) {
+        docEl.style.setProperty('--host-top-inset', Math.round(safeTop + 4) + 'px');
+        docEl.classList.add('has-host-inset');
+      }
+    }
+
+    if (info.safeArea && typeof info.windowHeight === 'number' && typeof info.safeArea.bottom === 'number') {
+      var bottomInset = Math.max(0, info.windowHeight - info.safeArea.bottom);
+      if (bottomInset > 0) {
+        docEl.style.setProperty('--host-bottom-inset', bottomInset + 'px');
+      }
+    }
+    return appliedButtons;
+  }
+
+  async function refreshWindowInfo() {
+    var mt = getMiniTool();
+    if (!mt || typeof mt.getWindowInfo !== 'function') return false;
+    var ver = await getClientVersion();
+    if (ver > 0 && ver < WINDOW_MIN_VER) return false;
+    try {
+      var info = await mt.getWindowInfo();
+      return applyWindowInfoSnapshot(info);
+    } catch (err) {
+      return false;
+    }
+  }
+
   async function applyWindowInsets() {
     var docEl = document.documentElement;
     var updateHeight = function () {
       docEl.style.setProperty('--app-height', global.innerHeight + 'px');
     };
     updateHeight();
-    global.addEventListener('resize', updateHeight);
 
-    var ver = await getClientVersion();
-    var mt = getMiniTool();
-    if (ver < WINDOW_MIN_VER || !mt || typeof mt.getWindowInfo !== 'function') {
-      return;
+    var xhs = global.xhs;
+    var initInfo = xhs && xhs.launchOptions && xhs.launchOptions.miniToolEnv && xhs.launchOptions.miniToolEnv.windowInfo;
+    if (initInfo) {
+      applyWindowInfoSnapshot(initInfo);
+    } else if (xhs && xhs.miniTool) {
+      // 宿主环境首帧尚未返回胶囊矩形前，预留右上角胶囊安全右边距防闪烁重叠
+      docEl.style.setProperty('--host-capsule-right', '98px');
+      docEl.classList.add('has-host-capsule');
     }
-    try {
-      var info = await mt.getWindowInfo();
-      if (!info) return;
-      var topInset = 0;
-      if (info.safeArea && typeof info.safeArea.top === 'number') {
-        topInset = Math.max(topInset, info.safeArea.top);
-      }
-      var cap = info.capsule || info.menuButtonBoundingClientRect || info.topButtonRect;
-      if (cap && typeof cap.bottom === 'number') {
-        topInset = Math.max(topInset, cap.bottom + 6);
-      }
-      if (topInset > 0) {
-        docEl.style.setProperty('--host-top-inset', topInset + 'px');
-      }
-      if (info.safeArea && typeof info.windowHeight === 'number' && typeof info.safeArea.bottom === 'number') {
-        var bottomInset = Math.max(0, info.windowHeight - info.safeArea.bottom);
-        if (bottomInset > 0) {
-          docEl.style.setProperty('--host-bottom-inset', bottomInset + 'px');
-        }
-      }
-    } catch (err) {
-      // 保持默认安全区回退
+
+    var gotButtons = await refreshWindowInfo();
+    if (!gotButtons && xhs && xhs.miniTool) {
+      setTimeout(function () { refreshWindowInfo(); }, 180);
+      setTimeout(function () { refreshWindowInfo(); }, 500);
     }
+
+    global.addEventListener('resize', function () {
+      updateHeight();
+      refreshWindowInfo();
+    });
   }
 
   // 严格遵守容器规范：仅使用 window.xhs.miniTool.setStorage/getStorage，禁止回退浏览器存储
