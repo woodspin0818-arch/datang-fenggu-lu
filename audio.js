@@ -2,14 +2,19 @@
   'use strict';
 
   var AudioCtx = window.AudioContext || window.webkitAudioContext || null;
+  var BANK = window.DATANG_AUDIO_BANK || {};
 
-  var bgmEl = null;
-  var voiceEl = null;
   var ctx = null;
-  var noiseSource = null;
+  var bgmGain = null;
+  var voiceGain = null;
+  var masterSfxGain = null;
   var rainGain = null;
   var windGain = null;
-  var masterSfxGain = null;
+
+  var bgmSource = null;
+  var bgmLoading = false;
+  var voiceSource = null;
+  var bufferCache = {};
 
   var muted = false;
   var unlocked = false;
@@ -20,7 +25,7 @@
 
   var seqId = 0;
   var gapTimer = null;
-  var bgmRampTimer = null;
+  var unlockCheckTimer = null;
   var warDrumTimer = null;
   var currentSpec = null;
   var stateListeners = [];
@@ -40,24 +45,6 @@
     }
   }
 
-  function ensureElements() {
-    if (!bgmEl && typeof Audio !== 'undefined') {
-      bgmEl = new Audio('./assets/audio/bgm-changan.mp3');
-      bgmEl.loop = true;
-      bgmEl.preload = 'auto';
-      bgmEl.volume = 0.34;
-      bgmEl.setAttribute('playsinline', '');
-      bgmEl.setAttribute('webkit-playsinline', '');
-    }
-    if (!voiceEl && typeof Audio !== 'undefined') {
-      voiceEl = new Audio();
-      voiceEl.preload = 'auto';
-      voiceEl.volume = 0.96;
-      voiceEl.setAttribute('playsinline', '');
-      voiceEl.setAttribute('webkit-playsinline', '');
-    }
-  }
-
   function targetBgmVolume() {
     if (muted) return 0;
     if (inResultMode) return 0.24;
@@ -67,29 +54,58 @@
     return 0.36;
   }
 
-  function rampBgmToTarget() {
-    if (!bgmEl) return;
-    if (bgmRampTimer) {
-      clearInterval(bgmRampTimer);
-      bgmRampTimer = null;
-    }
+  function updateBgmGain() {
+    if (!ctx || !bgmGain) return;
     var goal = targetBgmVolume();
-    bgmRampTimer = setInterval(function () {
-      if (!bgmEl) {
-        clearInterval(bgmRampTimer);
-        bgmRampTimer = null;
-        return;
-      }
-      var cur = bgmEl.volume;
-      var diff = goal - cur;
-      if (Math.abs(diff) < 0.018) {
-        bgmEl.volume = Math.max(0, Math.min(1, goal));
-        clearInterval(bgmRampTimer);
-        bgmRampTimer = null;
-        return;
-      }
-      bgmEl.volume = Math.max(0, Math.min(1, cur + diff * 0.28));
-    }, 36);
+    try {
+      bgmGain.gain.setTargetAtTime(goal, ctx.currentTime, 0.16);
+    } catch (e) {
+      bgmGain.gain.value = goal;
+    }
+  }
+
+  function base64ToArrayBuffer(b64) {
+    var bin = window.atob(b64);
+    var len = bin.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i += 1) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  function decodeBankClip(key, onDone, onFail) {
+    if (bufferCache[key]) {
+      onDone(bufferCache[key]);
+      return;
+    }
+    var c = ensureWebAudio();
+    var b64 = BANK && BANK[key];
+    if (!c || !b64) {
+      if (onFail) onFail(new Error('Missing AudioContext or clip: ' + key));
+      return;
+    }
+    var ab;
+    try {
+      ab = base64ToArrayBuffer(b64);
+    } catch (err) {
+      if (onFail) onFail(err);
+      return;
+    }
+    try {
+      c.decodeAudioData(
+        ab,
+        function (decoded) {
+          bufferCache[key] = decoded;
+          onDone(decoded);
+        },
+        function (err) {
+          if (onFail) onFail(err);
+        }
+      );
+    } catch (err2) {
+      if (onFail) onFail(err2);
+    }
   }
 
   function ensureWebAudio() {
@@ -101,11 +117,20 @@
         ctx = null;
         return null;
       }
+
+      bgmGain = ctx.createGain();
+      bgmGain.gain.value = targetBgmVolume();
+      bgmGain.connect(ctx.destination);
+
+      voiceGain = ctx.createGain();
+      voiceGain.gain.value = muted ? 0 : 0.98;
+      voiceGain.connect(ctx.destination);
+
       masterSfxGain = ctx.createGain();
       masterSfxGain.gain.value = muted ? 0 : 1;
       masterSfxGain.connect(ctx.destination);
 
-      // 3 秒粉红噪声缓冲：用于马嵬坡夜雨声、潼关朔风声与长安静夜空气感
+      // 3 秒粉红噪声缓冲：马嵬坡夜雨声、潼关朔风声与长安静夜空气层
       var sr = ctx.sampleRate || 24000;
       var len = sr * 3;
       var buf = ctx.createBuffer(1, len, sr);
@@ -121,7 +146,7 @@
         ch[i] = (b0 + b1 + b2 + white * 0.018) * 0.35;
       }
 
-      noiseSource = ctx.createBufferSource();
+      var noiseSource = ctx.createBufferSource();
       noiseSource.buffer = buf;
       noiseSource.loop = true;
 
@@ -151,11 +176,21 @@
       try {
         noiseSource.start(0);
       } catch (e) {}
+
+      ctx.onstatechange = function () {
+        if (ctx && ctx.state === 'running') {
+          unlocked = true;
+          emitState();
+        }
+      };
     }
 
     if (ctx.state === 'suspended') {
       try {
-        ctx.resume();
+        var rp = ctx.resume();
+        if (rp && typeof rp.catch === 'function') {
+          rp.catch(function () {});
+        }
       } catch (e) {}
     }
     return ctx;
@@ -184,14 +219,79 @@
     }
 
     try {
-      rainGain.gain.setTargetAtTime(rTarget, now, 0.35);
-      windGain.gain.setTargetAtTime(wTarget, now, 0.35);
+      rainGain.gain.setTargetAtTime(rTarget, now, 0.32);
+      windGain.gain.setTargetAtTime(wTarget, now, 0.32);
       if (masterSfxGain) {
-        masterSfxGain.gain.setTargetAtTime(muted ? 0 : 1, now, 0.08);
+        masterSfxGain.gain.setTargetAtTime(muted ? 0 : 1, now, 0.06);
+      }
+      if (voiceGain) {
+        voiceGain.gain.setTargetAtTime(muted ? 0 : 0.98, now, 0.05);
       }
     } catch (e) {
       rainGain.gain.value = rTarget;
       windGain.gain.value = wTarget;
+    }
+    updateBgmGain();
+  }
+
+  function startBgmBufferLoop() {
+    if (muted || document.hidden || bgmSource || bgmLoading) return;
+    var c = ensureWebAudio();
+    if (!c || c.state !== 'running') return;
+
+    bgmLoading = true;
+    decodeBankClip(
+      'bgm-changan',
+      function (buf) {
+        bgmLoading = false;
+        if (muted || document.hidden || bgmSource || !ctx || ctx.state !== 'running') return;
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(bgmGain);
+        updateBgmGain();
+        try {
+          src.start(0);
+          bgmSource = src;
+        } catch (e) {}
+      },
+      function () {
+        bgmLoading = false;
+      }
+    );
+  }
+
+  function stopBgmBufferLoop() {
+    if (bgmSource) {
+      try {
+        bgmSource.stop(0);
+        bgmSource.disconnect();
+      } catch (e) {}
+      bgmSource = null;
+    }
+  }
+
+  function ensureAmbientPlaying() {
+    if (muted || document.hidden) return;
+    var c = ensureWebAudio();
+    if (!c) return;
+    updateWeatherLayers();
+    if (c.state === 'running') {
+      unlocked = true;
+      startBgmBufferLoop();
+    } else {
+      try {
+        var rp = c.resume();
+        if (rp && typeof rp.then === 'function') {
+          rp.then(function () {
+            if (ctx && ctx.state === 'running' && !muted) {
+              unlocked = true;
+              startBgmBufferLoop();
+              emitState();
+            }
+          }).catch(function () {});
+        }
+      } catch (e) {}
     }
   }
 
@@ -286,10 +386,8 @@
     var c = ensureWebAudio();
     if (!c || c.state !== 'running') return;
 
-    // 1. 双鲤铜符咬合清鸣
     playTempleBell(587.33, 0.085);
 
-    // 2. +340ms 朱砂大印落案沉音
     var t1 = c.currentTime + 0.34;
     var osc = c.createOscillator();
     var g = c.createGain();
@@ -305,30 +403,9 @@
     osc.stop(t1 + 0.38);
   }
 
-  function ensureAmbientPlaying() {
-    if (muted || document.hidden) return;
-    ensureElements();
-    ensureWebAudio();
-    updateWeatherLayers();
-    if (bgmEl && bgmEl.paused) {
-      bgmEl.volume = targetBgmVolume();
-      var p = bgmEl.play();
-      if (p && typeof p.then === 'function') {
-        p.then(function () {
-          unlocked = true;
-          rampBgmToTarget();
-          emitState();
-        }).catch(function () {});
-      }
-    } else {
-      rampBgmToTarget();
-    }
-  }
-
   function setSpeakingState(val) {
     if (isSpeaking === val) return;
     isSpeaking = val;
-    rampBgmToTarget();
     updateWeatherLayers();
     emitState();
   }
@@ -346,14 +423,18 @@
       clearTimeout(gapTimer);
       gapTimer = null;
     }
+    if (unlockCheckTimer) {
+      clearTimeout(unlockCheckTimer);
+      unlockCheckTimer = null;
+    }
     cancelFallbackSynth();
-    if (voiceEl) {
-      voiceEl.onended = null;
-      voiceEl.onerror = null;
+    if (voiceSource) {
+      voiceSource.onended = null;
       try {
-        voiceEl.pause();
-        voiceEl.currentTime = 0;
+        voiceSource.stop(0);
+        voiceSource.disconnect();
       } catch (e) {}
+      voiceSource = null;
     }
     setSpeakingState(false);
   }
@@ -388,79 +469,120 @@
 
   function runSpecPlayback(spec) {
     if (!spec || muted || document.hidden) return;
-    ensureElements();
+    var c = ensureWebAudio();
     seqId += 1;
     var mySeq = seqId;
     haltVoiceInternal();
 
+    var fullFallbackText = (spec.bridgeText ? spec.bridgeText + '。' : '') + (spec.introText || '');
+    if (!c) {
+      speakFallbackWebSpeech(fullFallbackText, mySeq);
+      return;
+    }
+
     var queue = [];
     if (spec.actIndex > 0 && spec.prevOptId) {
-      queue.push('./assets/audio/bridge-' + spec.prevOptId + '.mp3');
+      queue.push('bridge-' + spec.prevOptId);
     }
-    queue.push('./assets/audio/intro-' + (spec.actIndex + 1) + '.mp3');
-
-    var fullFallbackText = (spec.bridgeText ? spec.bridgeText + '。' : '') + (spec.introText || '');
+    queue.push('intro-' + (spec.actIndex + 1));
     var stepIdx = 0;
 
     function playStep() {
       if (mySeq !== seqId || muted || document.hidden) return;
-      if (!voiceEl || stepIdx >= queue.length) {
+      if (stepIdx >= queue.length) {
         setSpeakingState(false);
         return;
       }
-      var src = queue[stepIdx];
-      voiceEl.onended = function () {
-        if (mySeq !== seqId || muted) return;
-        stepIdx += 1;
-        if (stepIdx < queue.length) {
-          gapTimer = setTimeout(playStep, 120);
-        } else {
-          setSpeakingState(false);
+      var clipKey = queue[stepIdx];
+      decodeBankClip(
+        clipKey,
+        function (buf) {
+          if (mySeq !== seqId || muted || document.hidden || !ctx) return;
+          if (ctx.state !== 'running') {
+            pendingVoiceAfterUnlock = true;
+            setSpeakingState(false);
+            emitState();
+            return;
+          }
+          unlocked = true;
+          pendingVoiceAfterUnlock = false;
+          startBgmBufferLoop();
+
+          var src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(voiceGain);
+          src.onended = function () {
+            if (voiceSource === src) voiceSource = null;
+            if (mySeq !== seqId || muted) return;
+            stepIdx += 1;
+            if (stepIdx < queue.length) {
+              gapTimer = setTimeout(playStep, 120);
+            } else {
+              setSpeakingState(false);
+            }
+          };
+          voiceSource = src;
+          setSpeakingState(true);
+          try {
+            src.start(0);
+          } catch (e) {
+            voiceSource = null;
+            speakFallbackWebSpeech(fullFallbackText, mySeq);
+          }
+        },
+        function () {
+          if (mySeq !== seqId || muted) return;
+          speakFallbackWebSpeech(fullFallbackText, mySeq);
         }
-      };
-      voiceEl.onerror = function () {
-        if (mySeq !== seqId || muted) return;
-        speakFallbackWebSpeech(fullFallbackText, mySeq);
-      };
-      voiceEl.src = src;
-      var playPromise;
-      try {
-        playPromise = voiceEl.play();
-      } catch (err) {
+      );
+    }
+
+    if (c.state === 'running') {
+      unlocked = true;
+      pendingVoiceAfterUnlock = false;
+      startBgmBufferLoop();
+      playStep();
+      return;
+    }
+
+    // 尝试恢复 AudioContext；若因浏览器首屏未交互仍保持 suspended，则置为待解锁态
+    var settled = false;
+    try {
+      var rp = c.resume();
+      if (rp && typeof rp.then === 'function') {
+        rp.then(function () {
+          if (settled || mySeq !== seqId || muted) return;
+          if (ctx && ctx.state === 'running') {
+            settled = true;
+            if (unlockCheckTimer) {
+              clearTimeout(unlockCheckTimer);
+              unlockCheckTimer = null;
+            }
+            unlocked = true;
+            pendingVoiceAfterUnlock = false;
+            startBgmBufferLoop();
+            playStep();
+          }
+        }).catch(function () {});
+      }
+    } catch (e) {}
+
+    unlockCheckTimer = setTimeout(function () {
+      unlockCheckTimer = null;
+      if (settled || mySeq !== seqId || muted) return;
+      if (ctx && ctx.state === 'running') {
+        settled = true;
+        unlocked = true;
+        pendingVoiceAfterUnlock = false;
+        startBgmBufferLoop();
+        playStep();
+      } else {
+        settled = true;
         pendingVoiceAfterUnlock = true;
         setSpeakingState(false);
         emitState();
-        return;
       }
-      if (playPromise && typeof playPromise.then === 'function') {
-        playPromise
-          .then(function () {
-            if (mySeq !== seqId) return;
-            unlocked = true;
-            pendingVoiceAfterUnlock = false;
-            setSpeakingState(true);
-            ensureAmbientPlaying();
-          })
-          .catch(function (err) {
-            if (mySeq !== seqId) return;
-            // 若浏览器首屏未交互拦截自动播放，记录待解锁态；用户首次任意轻触即自动开声
-            if (err && (err.name === 'NotAllowedError' || String(err).indexOf('NotAllowed') !== -1)) {
-              pendingVoiceAfterUnlock = true;
-              setSpeakingState(false);
-              emitState();
-            } else {
-              speakFallbackWebSpeech(fullFallbackText, mySeq);
-            }
-          });
-      } else {
-        unlocked = true;
-        pendingVoiceAfterUnlock = false;
-        setSpeakingState(true);
-        ensureAmbientPlaying();
-      }
-    }
-
-    playStep();
+    }, 160);
   }
 
   function speakAct(actIndex, prevOptId, bridgeText, introText) {
@@ -486,17 +608,31 @@
       setMuted(false);
       return 'unmuted';
     }
+    var c = ensureWebAudio();
     unlocked = true;
     pendingVoiceAfterUnlock = false;
-    ensureAmbientPlaying();
-    var activelyPlaying = isSpeaking || gapTimer !== null || !!(voiceEl && !voiceEl.paused && !voiceEl.ended);
+    var activelyPlaying = isSpeaking || gapTimer !== null || voiceSource !== null;
     if (activelyPlaying) {
       seqId += 1;
       haltVoiceInternal();
+      ensureAmbientPlaying();
       emitState();
       return 'paused';
     }
+    ensureAmbientPlaying();
     if (currentSpec && !inResultMode) {
+      if (c && c.state !== 'running') {
+        try {
+          var rp = c.resume();
+          if (rp && typeof rp.then === 'function') {
+            rp.then(function () {
+              startBgmBufferLoop();
+              runSpecPlayback(currentSpec);
+            }).catch(function () {});
+            return 'playing';
+          }
+        } catch (e) {}
+      }
       runSpecPlayback(currentSpec);
       return 'playing';
     }
@@ -534,7 +670,6 @@
     }
     ensureAmbientPlaying();
     updateWeatherLayers();
-    rampBgmToTarget();
     if (withCeremony) {
       playCeremonySeal();
     }
@@ -551,14 +686,32 @@
         clearInterval(warDrumTimer);
         warDrumTimer = null;
       }
-      if (bgmEl) {
-        bgmEl.pause();
-      }
+      stopBgmBufferLoop();
       updateWeatherLayers();
     } else {
       unlocked = true;
-      ensureAmbientPlaying();
+      pendingVoiceAfterUnlock = false;
+      var c = ensureWebAudio();
+      updateWeatherLayers();
       syncWarDrumSchedule();
+      if (c && c.state !== 'running') {
+        try {
+          var rp = c.resume();
+          if (rp && typeof rp.then === 'function') {
+            rp.then(function () {
+              if (muted) return;
+              startBgmBufferLoop();
+              if (!inResultMode && currentSpec) {
+                runSpecPlayback(currentSpec);
+              }
+              emitState();
+            }).catch(function () {});
+            emitState();
+            return;
+          }
+        } catch (e) {}
+      }
+      startBgmBufferLoop();
       if (!inResultMode && currentSpec) {
         runSpecPlayback(currentSpec);
       }
@@ -567,18 +720,10 @@
   }
 
   function toggleMuted() {
-    // 若浏览器首屏拦截导致尚未真正出声，首次点按顶栏喇叭优先解锁开声，而非误切入静音
-    var bgmSilent = !bgmEl || bgmEl.paused;
-    var voiceSilent = !voiceEl || voiceEl.paused;
-    if (!muted && (!unlocked || pendingVoiceAfterUnlock) && bgmSilent && voiceSilent) {
-      unlocked = true;
-      pendingVoiceAfterUnlock = false;
-      ensureAmbientPlaying();
-      syncWarDrumSchedule();
-      if (!inResultMode && currentSpec) {
-        runSpecPlayback(currentSpec);
-      }
-      emitState();
+    var c = ctx;
+    var notYetRunning = !c || c.state !== 'running' || (!bgmSource && !voiceSource);
+    if (!muted && (!unlocked || pendingVoiceAfterUnlock) && notYetRunning) {
+      setMuted(false);
       return false;
     }
     setMuted(!muted);
@@ -592,9 +737,7 @@
       clearInterval(warDrumTimer);
       warDrumTimer = null;
     }
-    if (bgmEl && !bgmEl.paused) {
-      bgmEl.pause();
-    }
+    stopBgmBufferLoop();
     if (ctx && ctx.state === 'running') {
       try {
         ctx.suspend();
@@ -632,11 +775,10 @@
       }
 
       if (isAudioControl) {
-        // 交由音频按钮自身的 click 逻辑处理，避免重复触发
         return;
       }
 
-      var wasLocked = !unlocked || pendingVoiceAfterUnlock;
+      var wasLocked = !unlocked || pendingVoiceAfterUnlock || !ctx || ctx.state !== 'running';
       unlocked = true;
       ensureAmbientPlaying();
 
