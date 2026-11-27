@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>长安十二时辰 · 大唐本命风骨录</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body data-mood="lantern">
+  <main class="tang-shell" id="app-shell">
+    <!-- 决断主舞台（430px 纵深漫延天幕，向下笼罩双鲤器物栏与司辰引路席） -->
+    <section class="play-layout stage-mood-lantern" id="view-play" aria-label="长安十二时辰决断卷轴">
+      <!-- 全幅沉浸式章节场景与风雨火雾气象天幕（突破顶部小盒硬切，向下自然溶入黑漆） -->
+      <div class="scene-canopy" id="scene-canopy" aria-hidden="true">
+        <img class="stage-art is-visible" id="stage-art-a" src="./assets/ui/changan-stage.webp" alt="" />
+        <img class="stage-art" id="stage-art-b" src="./assets/ui/changan-stage.webp" alt="" />
+        <canvas class="ember-canvas" id="ember-canvas" width="400" height="390"></canvas>
+        <div class="canopy-eave-vignette"></div>
+        <div class="canopy-mood-bloom"></div>
+        <div class="canopy-bottom-mist"></div>
+      </div>
+
+      <div class="stage-visual" id="stage-visual">
+        <div class="stage-art-wrap">
+          <header class="topbar">
+            <div class="brand-group">
+              <span class="brand-seal" aria-hidden="true">
+                <svg class="brand-icon-svg" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2.2v2.1M8.2 5.4h7.6l-1.1-1.3H9.3L8.2 5.4Z" stroke="#F6D98E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                  <rect x="6.8" y="5.6" width="10.4" height="11.2" rx="4.6" fill="rgba(209,72,54,0.28)" stroke="#F6D98E" stroke-width="1.5" />
+                  <path d="M12 5.8v10.8M9.5 6.4c-.9 2.2-.9 7.4 0 9.6M14.5 6.4c.9 2.2.9 7.4 0 9.6" stroke="rgba(246,217,142,0.68)" stroke-width="1.1" stroke-linecap="round" />
+                  <path d="M9.2 17h5.6M12 17v4.4M10.6 20.6L12 22l1.4-1.4" stroke="#E2B45A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <div class="brand-titles">
+                <h1 class="brand-name">大唐本命风骨录</h1>
+                <p class="brand-sub" id="brand-era-sub">神龙元年 · 洛阳宫变夜</p>
+              </div>
+            </div>
+            <div class="topbar-actions">
+              <button type="button" class="audio-toggle-btn" id="btn-audio-toggle" aria-label="切换氛围音与语音播报" title="切换氛围音与语音播报">
+                <svg class="audio-icon-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M11 5.5L6.8 9H3.8v6h3L11 18.5v-13Z" fill="rgba(226,180,90,0.2)" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                  <path class="sound-waves" d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6M18.2 6.8a7.6 7.6 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                  <path class="sound-mute-slash" d="M4.2 4.2l15.6 15.6" stroke="#E86F5C" stroke-width="1.9" stroke-linecap="round" />
+                </svg>
+              </button>
+              <button type="button" class="codex-trigger" id="btn-open-codex" aria-label="打开大唐风骨录图鉴">
+                <span class="codex-dot" aria-hidden="true"></span>
+                <span id="codex-count-text">风骨录 0/12</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- 右上悬浮半透浑天五维晷（收缩至 104px 让出开阔长安天幕视野） -->
+          <button type="button" class="sundial-dock" id="sundial-dock" aria-label="轻触拨动浑天日晷窥探四道天机">
+            <svg class="sundial-svg" viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="74" fill="none" stroke="rgba(226,180,90,0.34)" stroke-width="1.2" />
+              <circle cx="80" cy="80" r="53" fill="none" stroke="rgba(226,180,90,0.22)" stroke-width="1" stroke-dasharray="2 3" />
+              <text x="80" y="18" fill="#F6D98E" font-size="9.5" text-anchor="middle" font-weight="700">子</text>
+              <text x="146" y="83" fill="#9AA8BA" font-size="9" text-anchor="middle">卯</text>
+              <text x="80" y="149" fill="#9AA8BA" font-size="9" text-anchor="middle">午</text>
+              <text x="14" y="83" fill="#9AA8BA" font-size="9" text-anchor="middle">酉</text>
+
+              <text x="80" y="42" fill="#C5CFDC" font-size="8.2" text-anchor="middle">风骨</text>
+              <text x="118" y="68" fill="#C5CFDC" font-size="8.2" text-anchor="middle">权略</text>
+              <text x="103" y="114" fill="#C5CFDC" font-size="8.2" text-anchor="middle">才情</text>
+              <text x="57" y="114" fill="#C5CFDC" font-size="8.2" text-anchor="middle">胆魄</text>
+              <text x="42" y="68" fill="#C5CFDC" font-size="8.2" text-anchor="middle">洒脱</text>
+
+              <polygon points="80,49 110,70 98,105 62,105 50,70" fill="none" stroke="rgba(226,180,90,0.22)" stroke-width="1" />
+              <polygon id="preview-radar-poly" points="80,58 101,73 93,98 67,98 59,73" fill="rgba(246,217,142,0.14)" stroke="rgba(246,217,142,0.55)" stroke-width="1.2" stroke-dasharray="2 2" opacity="0" />
+              <polygon id="live-radar-poly" points="80,58 101,73 93,98 67,98 59,73" fill="rgba(46,139,120,0.44)" stroke="#F6D98E" stroke-width="1.8" />
+
+              <g id="sundial-needle" class="sundial-needle-group" transform="rotate(0 80 80)">
+                <line x1="80" y1="22" x2="80" y2="32" stroke="#E2B45A" stroke-width="1.8" stroke-linecap="round" />
+                <circle cx="80" cy="27" r="3.4" fill="#F6D98E" />
+              </g>
+              <circle cx="80" cy="80" r="2.6" fill="#E2B45A" />
+            </svg>
+          </button>
+
+          <!-- 浸于画境下沿的风声密语（去除 7 节点横向胶囊条，完整露出廊桥灯影、城门与夜雨红灯笼画眼） -->
+          <div class="stage-horizon-bar">
+            <button type="button" class="ward-whisper" id="ward-whisper" aria-label="轻触探听长安风声暗流">
+              <span class="whisper-dot" aria-hidden="true"></span>
+              <span class="whisper-text" id="whisper-text">禁军今夜三易口令，玄武门外马蹄声急，天亮必见分晓。</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 浸入雾气中的半透双鲤鱼符器物栏（无硬切色带，与场景光雾贯通） -->
+        <div class="tally-instrument" aria-label="双鲤鱼符时辰器物栏">
+          <div class="fish-chamber" id="fish-chamber">
+            <div class="fish-clasp-seam" aria-hidden="true"></div>
+            <img class="fish-relief fish-relief-l" id="fish-sprite-l" src="./assets/ui/fish-left.webp" alt="" aria-hidden="true" />
+            <img class="fish-relief fish-relief-r" id="fish-sprite-r" src="./assets/ui/fish-right.webp" alt="" aria-hidden="true" />
+          </div>
+          <div class="instrument-meta">
+            <div class="instrument-era-row">
+              <span class="drum-tag" id="q-act-name">第壹幕 · 子时</span>
+              <span class="question-kicker-sep">·</span>
+              <span class="loc-name" id="q-loc-name">神都玄武门</span>
+            </div>
+            <div class="instrument-sub-row">
+              <span class="tally-state-text" id="tally-count-label">双鲤待合 · 壹之柒</span>
+              <span class="lead-path-badge" id="lead-path-badge">初入长安</span>
+            </div>
+          </div>
+          <button type="button" class="prev-act-btn" id="btn-prev-act" hidden>上一幕</button>
+        </div>
+      </div>
+
+      <!-- 沐浴在天幕余晖中的司辰逐字倾诉舞台 + 三枚乌木错金牙牌 -->
+      <div class="decision-body" id="edict-stage">
+        <div class="guide-stage" id="guide-stage">
+          <button type="button" class="guide-portrait-btn" id="btn-guide-portrait" aria-label="轻触执灯司辰听观相私语">
+            <img class="guide-portrait-img" id="guide-portrait-img" src="./assets/ui/guide-calm.webp" alt="钦天监执灯司辰静夜态肖像" />
+            <span class="guide-nameplate">司辰</span>
+          </button>
+          <div class="guide-dialogue" id="guide-dialogue">
+            <div class="guide-meta-row">
+              <span class="guide-role-pill" id="guide-role-pill">执灯引路 · 钦天监司辰</span>
+              <div class="guide-meta-actions">
+                <button type="button" class="guide-voice-btn" id="btn-guide-voice" aria-label="重播或暂停司辰语音播报">
+                  <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span id="guide-voice-label">播报</span>
+                </button>
+                <button type="button" class="guide-tap-btn" id="btn-guide-aside">观相 ▾</button>
+              </div>
+            </div>
+            <p class="guide-bridge" id="guide-bridge-text" hidden></p>
+            <h2 class="guide-prompt" id="q-title-text">我是钦天监执灯司辰。门外火把已映红门缝，武周与李唐两封密诏同时拍在案头——天亮前必须回话，你押哪一边？</h2>
+            <p class="guide-aside" id="guide-aside-text" hidden></p>
+          </div>
+        </div>
+
+        <div class="slips-list" id="slips-list" role="group" aria-label="乌木泥金抉择牙牌">
+          <button type="button" class="edict-slip" data-opt-id="q1_a">
+            <span class="slip-seal" aria-hidden="true">甲</span>
+            <span class="slip-body">
+              <span class="slip-cue">胆魄 · 执棋</span>
+              <span class="slip-text">披甲提剑直入宫城，押注最具魄力的新主，亲手夺下定鼎首功</span>
+            </span>
+          </button>
+          <button type="button" class="edict-slip" data-opt-id="q1_b">
+            <span class="slip-seal" aria-hidden="true">乙</span>
+            <span class="slip-body">
+              <span class="slip-cue">权略 · 审势</span>
+              <span class="slip-text">闭门观变不赌站队，备好两份安民方略，谁掌大局便以才学入中枢</span>
+            </span>
+          </button>
+          <button type="button" class="edict-slip" data-opt-id="q1_c">
+            <span class="slip-seal" aria-hidden="true">丙</span>
+            <span class="slip-body">
+              <span class="slip-cue">洒脱 · 远行</span>
+              <span class="slip-text">厌倦宫闱倾轧，趁夜出洛阳西行——要么赴边塞握实兵，要么仗剑游四方</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 双鲤合契 + 朱砂花押落印过场层 -->
+    <section class="ceremony-view" id="view-ceremony" hidden aria-live="polite">
+      <div class="ceremony-tally-stage" id="ceremony-stage-box">
+        <div class="ceremony-halo"></div>
+        <div class="ceremony-seam-flash"></div>
+        <img class="ceremony-fish ceremony-fish-l" src="./assets/ui/fish-left.webp" alt="" />
+        <img class="ceremony-fish ceremony-fish-r" src="./assets/ui/fish-right.webp" alt="" />
+        <div class="ceremony-seal-drop" aria-hidden="true">
+          <span class="seal-col">敕命</span>
+          <span class="seal-col">大唐</span>
+        </div>
+      </div>
+      <h2 class="ceremony-title">双鲤合契 · 花押落印</h2>
+      <p class="ceremony-sub">十二时辰已尽，正在勘定你的大唐真身…</p>
+    </section>
+
+    <!-- 结果命卡视图 -->
+    <section class="result-view" id="view-result" hidden aria-label="大唐本命结果">
+      <header class="topbar result-topbar">
+        <div class="brand-group">
+          <span class="brand-seal" aria-hidden="true">
+            <svg class="brand-icon-svg" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2.2v2.1M8.2 5.4h7.6l-1.1-1.3H9.3L8.2 5.4Z" stroke="#F6D98E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="6.8" y="5.6" width="10.4" height="11.2" rx="4.6" fill="rgba(209,72,54,0.28)" stroke="#F6D98E" stroke-width="1.5" />
+              <path d="M12 5.8v10.8M9.5 6.4c-.9 2.2-.9 7.4 0 9.6M14.5 6.4c.9 2.2.9 7.4 0 9.6" stroke="rgba(246,217,142,0.68)" stroke-width="1.1" stroke-linecap="round" />
+              <path d="M9.2 17h5.6M12 17v4.4M10.6 20.6L12 22l1.4-1.4" stroke="#E2B45A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <div class="brand-titles">
+            <div class="brand-name">大唐本命风骨录</div>
+            <p class="brand-sub">十二时辰勘命已成</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="audio-toggle-btn" id="btn-audio-toggle-res" aria-label="切换氛围音与语音播报" title="切换氛围音与语音播报">
+            <svg class="audio-icon-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M11 5.5L6.8 9H3.8v6h3L11 18.5v-13Z" fill="rgba(226,180,90,0.2)" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+              <path class="sound-waves" d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6M18.2 6.8a7.6 7.6 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              <path class="sound-mute-slash" d="M4.2 4.2l15.6 15.6" stroke="#E86F5C" stroke-width="1.9" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button type="button" class="codex-trigger" id="btn-open-codex-res" aria-label="打开大唐风骨录图鉴">
+            <span class="codex-dot" aria-hidden="true"></span>
+            <span id="codex-count-text-res">风骨录 1/12</span>
+          </button>
+        </div>
+      </header>
+
+      <article class="hero-card" id="hero-card">
+        <div class="hero-portrait-stage" id="hero-portrait-stage">
+          <img class="hero-portrait-img" id="res-hero-img" src="./assets/heroes/libai.webp" alt="大唐本命人物画卷" />
+          <div class="hero-foil-sheen" id="hero-foil-sheen"></div>
+          <div class="hero-portrait-fade"></div>
+
+          <div class="hero-top-badges">
+            <span class="hero-path-pill" id="res-path-pill">盛唐 · 诗剑风流</span>
+            <span class="hero-match-pill" id="res-match-pill">契合度 95%</span>
+          </div>
+
+          <div class="hero-title-overlay">
+            <h2 class="hero-name" id="res-hero-name">李白</h2>
+            <p class="hero-courtesy" id="res-hero-courtesy">字太白 · 青莲居士</p>
+            <p class="hero-role" id="res-hero-role">谪仙狂客 · 一生不肯摧眉折腰</p>
+          </div>
+
+          <div class="hero-stamp" id="res-hero-stamp" aria-hidden="true">
+            <span class="seal-col" id="seal-col-left">之印</span>
+            <span class="seal-col" id="seal-col-right">李白</span>
+          </div>
+        </div>
+
+        <div class="hero-body">
+          <button type="button" class="resume-quiz-banner" id="btn-resume-quiz" hidden>返回继续当前抉择</button>
+
+          <span class="era-mirror-tag" id="res-era-scene">历史镜像 · 天宝三载 · 醉使权宦脱靴</span>
+          <blockquote class="hero-quote" id="res-hero-quote">「安能摧眉折腰事权贵，使我不得开心颜！千金散尽，自有明月相照。」</blockquote>
+          <p class="hero-verdict" id="res-hero-verdict"></p>
+
+          <div class="result-actions" id="result-actions">
+            <button type="button" class="primary-cta" id="btn-publish-note">晒出长安命笺 · 双图发笔记</button>
+            <div class="secondary-actions">
+              <button type="button" class="sec-btn" id="btn-save-album">存命笺入相册</button>
+              <button type="button" class="sec-btn" id="btn-comment-call">评论区寻知音</button>
+              <button type="button" class="sec-btn sec-icon-btn" id="btn-restart" aria-label="重测一次" title="重测一次">
+                <svg class="retest-icon-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M21 3v5h-5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="stats-panel" aria-label="五维风骨品评">
+            <div class="result-radar-wrap">
+              <svg viewBox="0 0 120 120" class="sundial-svg">
+                <polygon points="60,12 106,45 88,99 32,99 14,45" fill="none" stroke="rgba(226,180,90,0.3)" stroke-width="1.2" />
+                <polygon points="60,34 85,52 75,81 45,81 35,52" fill="none" stroke="rgba(226,180,90,0.16)" stroke-width="1" />
+                <line x1="60" y1="60" x2="60" y2="12" stroke="rgba(226,180,90,0.16)" stroke-width="1" />
+                <line x1="60" y1="60" x2="106" y2="45" stroke="rgba(226,180,90,0.16)" stroke-width="1" />
+                <line x1="60" y1="60" x2="88" y2="99" stroke="rgba(226,180,90,0.16)" stroke-width="1" />
+                <line x1="60" y1="60" x2="32" y2="99" stroke="rgba(226,180,90,0.16)" stroke-width="1" />
+                <line x1="60" y1="60" x2="14" y2="45" stroke="rgba(226,180,90,0.16)" stroke-width="1" />
+                <polygon id="res-radar-poly" points="60,16 94,49 85,95 35,95 20,47" fill="rgba(46,139,120,0.4)" stroke="#F6D98E" stroke-width="2" />
+                <g id="res-radar-dots">
+                  <circle class="res-radar-dot" cx="60" cy="16" r="2.8" fill="#F6D98E" />
+                  <circle class="res-radar-dot" cx="94" cy="49" r="2.8" fill="#F6D98E" />
+                  <circle class="res-radar-dot" cx="85" cy="95" r="2.8" fill="#F6D98E" />
+                  <circle class="res-radar-dot" cx="35" cy="95" r="2.8" fill="#F6D98E" />
+                  <circle class="res-radar-dot" cx="20" cy="47" r="2.8" fill="#F6D98E" />
+                </g>
+                <circle cx="60" cy="60" r="2.5" fill="#E2B45A" />
+              </svg>
+            </div>
+            <div class="stats-ledger" id="res-stats-bars"></div>
+          </div>
+
+          <div class="bonds-grid">
+            <div class="bond-block bond-ally">
+              <div class="bond-head">
+                <span class="bond-pill bond-pill-ally" id="res-ally-rel">盛唐知音 · 双子星耀</span>
+                <span class="bond-target" id="res-ally-name">杜甫</span>
+              </div>
+              <p class="bond-desc" id="res-ally-callout"></p>
+            </div>
+            <div class="bond-block bond-rival">
+              <div class="bond-head">
+                <span class="bond-pill bond-pill-rival" id="res-rival-rel">宿命镜像 · 无拘狂仙</span>
+                <span class="bond-target" id="res-rival-name">武则天</span>
+              </div>
+              <p class="bond-desc" id="res-rival-note"></p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- 风骨录 12 人图鉴弹层 -->
+  <div class="modal-backdrop" id="modal-codex" hidden role="dialog" aria-modal="true" aria-labelledby="codex-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title" id="codex-modal-title">大唐风骨录 · 十二人物谱</h3>
+        <button type="button" class="modal-close" id="btn-close-codex">收起</button>
+      </div>
+      <div class="modal-scroll-wrap">
+        <div class="modal-body" id="codex-scroll-body">
+          <p class="codex-summary" id="codex-summary-text">已点亮 0 / 12 位大唐人物 · 轻触画卷可览命笺</p>
+          <div class="codex-grid" id="codex-grid"></div>
+        </div>
+        <div class="modal-scroll-fade" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 双图藏经笺预览弹层 -->
+  <div class="modal-backdrop" id="modal-poster" hidden role="dialog" aria-modal="true" aria-labelledby="poster-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title" id="poster-modal-title">敦煌泥金藏经笺 · 双图战报</h3>
+        <button type="button" class="modal-close" id="btn-close-poster">关闭</button>
+      </div>
+      <div class="modal-body poster-modal-body">
+        <div class="poster-tabs" role="tablist">
+          <button type="button" class="poster-tab is-active" id="tab-poster-1" role="tab" aria-selected="true">图一 · 本命风骨笺</button>
+          <button type="button" class="poster-tab" id="tab-poster-2" role="tab" aria-selected="false">图二 · 长安寻人帖</button>
+        </div>
+        <img class="poster-preview-img" id="poster-preview-img" src="./assets/heroes/libai.webp" alt="生成的大唐战报海报" />
+        <p class="poster-note-tip" id="poster-modal-tip">长按或右键上方画卷可存图</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="primary-cta" id="btn-modal-action">小红书发双图笔记</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-banner" id="toast-banner" role="status" hidden></div>
+
+  <script defer src="./data.js"></script>
+  <script defer src="./platform.js"></script>
+  <script defer src="./poster.js"></script>
+  <script defer src="./audio.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>
